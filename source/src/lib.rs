@@ -157,6 +157,27 @@ fn module_path(module: HMODULE) -> PathBuf {
     PathBuf::from(String::from_utf16_lossy(&buf[..n.min(buf.len())]))
 }
 
+/// The key that switches "Naked" on and off: `=` (the OEM plus key, `=` on AZERTY and QWERTY).
+const NAKED_KEY: i32 = windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_OEM_PLUS as i32;
+static NAKED_KEY_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the naked key has just been pressed (once per press) with the game's window in front.
+/// Polled from the every-frame hook (`wears::naked_key`).
+pub(crate) fn naked_pressed() -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: plain Win32 queries.
+    let down = unsafe { GetAsyncKeyState(NAKED_KEY) } as u16 & 0x8000 != 0;
+    if NAKED_KEY_DOWN.swap(down, Relaxed) || !down {
+        return false;
+    }
+    let mut pid = 0u32;
+    // SAFETY: as above; `pid` is ours.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    pid == std::process::id()
+}
+
 /// One line at a time: the game's thread and the menu's both write.
 static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

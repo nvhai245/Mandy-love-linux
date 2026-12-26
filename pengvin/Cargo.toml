@@ -1,0 +1,32 @@
+# Mandy Love for PengVIn (Linux): a native PengVIn mod (`libmandy_love.so`) that registers itself
+# with VISE (PengVIn's `libvise.so`) as a plugin. The mod's logic is shared with the Windows build:
+# src/lib.rs includes ../source/src/{wears,settings,look_items,zrox,roster}.rs.
+#
+# `../.pengvin-src` is a link to a PengVIn source tree (made by ../install-pengvin.sh); the VISE bridge
+# and PengVIn's mod interface come from there.
+#
+#   ../install-pengvin.sh            build and install into PengVIn's mods folder
+#   cargo build --release            build only (needs .pengvin-src)
+[package]
+name = "mandy-love"
+version = "0.8.0"
+edition = "2021"
+description = "Mandy Love: Mandy in place of Lucia, a native PengVIn mod and VISE plugin"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "mandy_love"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Re-exports pengvin-mod (`vise_bridge::pengvin_mod`), so both come from the same tree.
+vise-bridge = { path = "../.pengvin-src/mods/vise-bridge" }
+libc = "0.2"
+
+[profile.release]
+debug = 1
+panic = "abort"
+
+# Not part of PengVIn's workspace.
+[workspace]

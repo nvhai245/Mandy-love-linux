@@ -43,7 +43,7 @@ pub struct Regs {
 }
 
 /// Called before the hooked code, with the saved registers.
-pub type Before = unsafe extern "C" fn(*mut Regs);
+pub type Before = unsafe extern "win64" fn(*mut Regs);
 
 /// Whether `code` (5 bytes at address `site`) is `call target`.
 pub fn is_call_to(code: &[u8], site: usize, target: usize) -> bool {

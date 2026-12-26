@@ -308,10 +308,10 @@ fn local_player() -> u64 {
     mem::u64(at(LOCAL_PLAYER)).unwrap_or(0)
 }
 
-type DefaultLook = unsafe extern "C" fn(*mut u8, u32, u32);
-type LoadLook = unsafe extern "C" fn(*mut u8, u32, *const u8, u8);
-type OutfitRecordOf = unsafe extern "C" fn(*const u8) -> u64;
-type Dress = unsafe extern "C" fn(u64, *const u8, u8, u64, *const u8, *const u8) -> u8;
+type DefaultLook = unsafe extern "win64" fn(*mut u8, u32, u32);
+type LoadLook = unsafe extern "win64" fn(*mut u8, u32, *const u8, u8);
+type OutfitRecordOf = unsafe extern "win64" fn(*const u8) -> u64;
+type Dress = unsafe extern "win64" fn(u64, *const u8, u8, u64, *const u8, *const u8) -> u8;
 
 /// The game's routines this calls, on its own threads, with the arguments its own code gives them.
 fn default_look() -> DefaultLook {
@@ -1271,11 +1271,11 @@ fn look_pieces(asked: u64) -> Option<Pieces> {
             return pieces.clone();
         }
     }
-    type Alloc = unsafe extern "C" fn(*mut u32, *mut u8, u8);
-    type OnState = unsafe extern "C" fn(u32);
-    type AddLook = unsafe extern "C" fn(u32, *const u8, u8, u32) -> u8;
-    type Get = unsafe extern "C" fn(u32) -> u64;
-    type Lock = unsafe extern "C" fn(usize);
+    type Alloc = unsafe extern "win64" fn(*mut u32, *mut u8, u8);
+    type OnState = unsafe extern "win64" fn(u32);
+    type AddLook = unsafe extern "win64" fn(u32, *const u8, u8, u32) -> u8;
+    type Get = unsafe extern "win64" fn(u32) -> u64;
+    type Lock = unsafe extern "win64" fn(usize);
     // SAFETY: the game's routines (see playermodel.rs), with the arguments read for them.
     let (alloc, release, clear, add_look, get, lock, unlock): (Alloc, OnState, OnState, AddLook, Get, Lock, Lock) = unsafe {
         (
@@ -1333,15 +1333,15 @@ fn look_pieces(asked: u64) -> Option<Pieces> {
 /// look's 12 bytes at `+0`, the count of pieces at `+0x4c`, the pairs behind `+0x50`) is
 /// recomputed (`recompute`) and made into a look (`make`). All under the game's lock for it.
 struct Composer {
-    alloc: unsafe extern "C" fn(*mut u32, *mut u8, u8),
-    release: unsafe extern "C" fn(u32),
-    clear: unsafe extern "C" fn(u32),
-    add: unsafe extern "C" fn(*const u32, u32, u8, u8) -> u8,
-    entry_of: unsafe extern "C" fn(u32) -> u64,
-    recompute: unsafe extern "C" fn(u64),
-    make: unsafe extern "C" fn(*mut u8, u64, u8, *const u8, *const u8, *const u8),
-    lock: unsafe extern "C" fn(usize),
-    unlock: unsafe extern "C" fn(usize),
+    alloc: unsafe extern "win64" fn(*mut u32, *mut u8, u8),
+    release: unsafe extern "win64" fn(u32),
+    clear: unsafe extern "win64" fn(u32),
+    add: unsafe extern "win64" fn(*const u32, u32, u8, u8) -> u8,
+    entry_of: unsafe extern "win64" fn(u32) -> u64,
+    recompute: unsafe extern "win64" fn(u64),
+    make: unsafe extern "win64" fn(*mut u8, u64, u8, *const u8, *const u8, *const u8),
+    lock: unsafe extern "win64" fn(usize),
+    unlock: unsafe extern "win64" fn(usize),
     the_lock: usize,
 }
 
@@ -1405,7 +1405,7 @@ fn ready_early() {
 }
 
 /// Entry of the routine that dresses a ped that exists: `rcx` the ped, `rdx` the appearance.
-unsafe extern "C" fn outfit_entered(regs: *mut Regs) {
+unsafe extern "win64" fn outfit_entered(regs: *mut Regs) {
     let regs = unsafe { &mut *regs };
     if regs.rcx < 0x1_0000 {
         return;
@@ -1450,7 +1450,7 @@ unsafe extern "C" fn outfit_entered(regs: *mut Regs) {
 
 /// Before the dress call in the game's wrapper: a repeat of the last replaced request for the
 /// same ped within a second is answered "done" (`rax` = 1) and left out.
-unsafe extern "C" fn dress_called(regs: *mut Regs) {
+unsafe extern "win64" fn dress_called(regs: *mut Regs) {
     let regs = unsafe { &mut *regs };
     regs.rax = 0;
     if regs.rcx < 0x1_0000 {
@@ -1491,7 +1491,7 @@ unsafe extern "C" fn dress_called(regs: *mut Regs) {
 }
 
 /// Entry of the routine that builds a ped dressed: `ecx` the model number, `rdx` the appearance.
-unsafe extern "C" fn build_entered(regs: *mut Regs) {
+unsafe extern "win64" fn build_entered(regs: *mut Regs) {
     let regs = unsafe { &mut *regs };
     ready_early();
     let number = (regs.rcx as u32 & NO_MODEL) as usize;
@@ -1537,7 +1537,7 @@ unsafe extern "C" fn build_entered(regs: *mut Regs) {
 }
 
 /// Entry of the make-the-player routine (a session starts): the looks' files are asked for anew.
-unsafe extern "C" fn create_entered(_regs: *mut Regs) {
+unsafe extern "win64" fn create_entered(_regs: *mut Regs) {
     if IN_TICK.load(Relaxed) {
         return;
     }
@@ -1585,24 +1585,12 @@ unsafe extern "C" fn create_entered(_regs: *mut Regs) {
     }
 }
 
-/// The key that switches "Naked" on and off: `=` (the OEM plus key, `=` on AZERTY and QWERTY).
-const NAKED_KEY: i32 = windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_OEM_PLUS as i32;
-static NAKED_KEY_DOWN: AtomicBool = AtomicBool::new(false);
-
-/// "Naked", from the every-frame hook: a press of `NAKED_KEY` while the game's window is in
-/// front takes Mandy's clothes off, the next one puts the outfit she wore back on.
+/// "Naked", from the every-frame hook: a press of the naked key (`=` by default) while the
+/// game's window is in front takes Mandy's clothes off, the next one puts the outfit she wore
+/// back on. How a press is told is the platform's (`crate::naked_pressed`): Windows polls the
+/// key, PengVIn passes on its hotkey action.
 fn naked_key(lead: &Lead) {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    // SAFETY: plain Win32 queries.
-    let down = unsafe { GetAsyncKeyState(NAKED_KEY) } as u16 & 0x8000 != 0;
-    if NAKED_KEY_DOWN.swap(down, Relaxed) || !down {
-        return;
-    }
-    let mut pid = 0u32;
-    // SAFETY: as above; `pid` is ours.
-    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
-    if pid != std::process::id() || !lead.wearing() {
+    if !crate::naked_pressed() || !lead.wearing() {
         return;
     }
     if !lead.naked.load(Relaxed) {
@@ -1626,7 +1614,7 @@ fn naked_key(lead: &Lead) {
 
 /// Before the game's every-frame removal of peds, on its own thread: acts on a change of a
 /// lead's character or look, or of the mod on/off.
-unsafe extern "C" fn tick(_regs: *mut Regs) {
+unsafe extern "win64" fn tick(_regs: *mut Regs) {
     if TICKS.fetch_add(1, Relaxed) == 0 {
         say(format_args!("the every-frame hook runs"));
     }

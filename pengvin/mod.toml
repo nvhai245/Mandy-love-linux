@@ -1,0 +1,7 @@
+name = "Mandy Love"
+version = "0.8.0"
+author = "Cosatal, from Sweet-Victory's Protagonist Swap Mod"
+description = "Play the whole game as Mandy, in place of Lucia. Loads through VISE; = takes her clothes off and puts them back on."
+library = "libmandy_love.so"
+requires = ["vise"]
+enabled = false
