@@ -16,7 +16,7 @@ Mandy Love is a Mandy-only build of the [Protagonist Swap Mod](https://github.co
 
 The mod finds the game in memory by itself, so it does not depend on the runner. No game files are included; you need your own copy.
 
-**On Linux, with [PengVIn](#linux-pengvin-with-vise)** (native, not Wine): a PengVIn mod that loads through VISE. See below.
+**On Linux, only [PengVIn](#linux-pengvin-with-vise) is supported for now**: a PengVIn mod that loads through VISE. See below.
 
 ## What it does
 
@@ -47,6 +47,8 @@ Installed twice (as `winmm.dll` and as a VISE plugin, say), only the first copy 
 Only one mod can sit next to `larp.exe` as `winmm.dll`. Do not use it with the full Protagonist Swap Mod, The Vicky Mod or Menyoo's "Wear Appearance Mode": they change the same things.
 
 ## Linux: PengVIn with VISE
+
+**Only PengVIn is supported on Linux for now.** Other Linux runners (native VODKA, or larp and VODKA under Wine/Proton) are not supported or tested.
 
 PengVIn runs the game natively on Linux and loads Linux mods (`.so`), not Windows DLLs, so this build is made from the same code as a PengVIn mod. It registers with VISE (PengVIn's VISE, installed from the Launcher's Mods tab) as one of its plugins.
 
